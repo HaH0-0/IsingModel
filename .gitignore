@@ -2,3 +2,4 @@ confs/
 *.out
 *.o
 *.exe
+*.csv
