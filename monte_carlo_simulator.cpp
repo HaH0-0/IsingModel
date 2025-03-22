@@ -99,7 +99,6 @@ void MonteCarloSimulator::runSimulation(IsingModel& model, std::ofstream& file, 
         performSingleMCStep(model); // Perform MC update
  
         double cur_energy = model.compute_energy();
-        double cur_magnetization = model.compute_magnetization();
         
         // Mark whether this step is after equilibrium step
         bool is_equilibrium = (step >= MCSteps);
