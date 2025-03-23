@@ -18,6 +18,10 @@ class MonteCarloSimulator {
         bool checkEquilibrium(std::deque<double> history, double beta);
         int findMCSteps(IsingModel model);
         void runSimulation(IsingModel &model, std::ofstream &file, int MCSteps);
+
+        double calculateSEM(const std::vector<double> &samples);
+        int findConfigs(const IsingModel& model, std::ofstream& convergeceFile,
+        double eps = 0.001, int max_samples = 5000);
 };
 
 

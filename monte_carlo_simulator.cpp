@@ -103,9 +103,95 @@ void MonteCarloSimulator::runSimulation(IsingModel& model, std::ofstream& file, 
         // Mark whether this step is after equilibrium step
         bool is_equilibrium = (step >= MCSteps);
         
-        // Sacve current data to the given file
+        // Save current data to the given file
         file << step << "," << cur_energy << "," 
         << model.compute_magnetization() << "," 
         << (is_equilibrium ? 1 : 0) << "\n";
     }
+}
+
+
+// Calculate the Standard Error of the Mean (SEM) for a sample of energies/magnetizations
+double MonteCarloSimulator::calculateSEM(const std::vector<double>& samples) {
+    double mean = 0.0;
+    for (auto value : samples) {
+        mean += value;
+    }
+    mean /= samples.size(); // Calculate mean
+    
+    double variance = 0.0;
+    for (auto value : samples) {
+        variance += (value - mean) * (value - mean);
+    }
+    variance /= (samples.size() - 1);  // Use N-1 for sample variance
+    
+    return sqrt(variance / samples.size()); // SEM = sqrt(variance/N)
+}
+
+
+// Estimate the number of configurations needed to get stable averages
+int MonteCarloSimulator::findConfigs(const IsingModel& modelTemplate, std::ofstream& convergenceFile, double eps, int max_samples) {
+    std::vector<double> energies;
+    std::vector<double> magnetizations;
+
+    // Initialize with high values
+    double prev_energy_sem = 1.0;  
+    double prev_mag_sem = 1.0;
+
+    // Write header for convergence data file output
+    convergenceFile << "Samples,MeanEnergy,EnergyError,MeanMagnetization,MagnetizationError\n";
+
+    for (int sample = 0; sample < max_samples; sample++) {
+        // Create a new random model each time with the same parameters as from modelTemplate
+        IsingModel model = modelTemplate; 
+        model.initialize(); // Randomly initialize spin configuration
+
+        // Equilibrate this model
+        int MCSteps = findMCSteps(model);
+        for (int i = 0; i < MCSteps; i++) {
+            performSingleMCStep(model);
+        }
+
+        // Measure and stor energy and magnetization
+        energies.push_back(model.compute_energy());
+        magnetizations.push_back(model.compute_magnetization());
+
+        // Every 10 samples (or at the final one), compute convergence stats
+        if ((sample + 1) % 10 == 0 || sample == max_samples - 1) {
+            // Compute means
+            double mean_energy = 0.0;
+            for (auto e : energies) mean_energy += e;
+            mean_energy /= energies.size();
+
+            double mean_mag = 0.0;
+            for (auto m : magnetizations) mean_mag += m;
+            mean_mag /= magnetizations.size();
+
+            // Compute standard errors
+            double energy_sem = calculateSEM(energies);
+            double mag_sem = calculateSEM(magnetizations);
+
+            // Save data to CSV file for visualization
+            convergenceFile << (sample + 1) << "," << mean_energy << "," 
+            << energy_sem << "," << mean_mag << "," << mag_sem << "\n";
+
+            // After a minimum number of samples (50), check if we've reached convergence
+            if (sample >= 50) {
+                // Compare relative change in SEM to previous check
+                double energy_sem_change = fabs(energy_sem - prev_energy_sem) / prev_energy_sem;
+                double mag_sem_change = fabs(mag_sem - prev_mag_sem) / prev_mag_sem;
+
+                // If both SEM values are stable enough, return the current number of configs
+                if (energy_sem_change < eps && mag_sem_change < eps) {
+                    return sample + 1;
+                }
+            }
+
+            // Store current SEMS for next comparison
+            prev_energy_sem = energy_sem;
+            prev_mag_sem = mag_sem;
+        }
+    }
+
+    return max_samples;  // Return max if no convergence found
 }
