@@ -5,6 +5,27 @@
 #include <sstream>
 #include <iomanip>  // For std::setprecision
 
+void runConvergenceAnalysis(int N, int max_steps, double beta) {
+    IsingModel model(N, beta);  // Create your model
+    MonteCarloSimulator simulator(max_steps, model.size);  // Create simulator
+    
+    // Find equilibrium steps first
+    int equilibriumSteps = simulator.findMCSteps(model);
+    
+    // Create file for convergence data
+    std::string filename = "convergence_beta_" + std::to_string(beta)  + ".csv";
+    std::ofstream convergenceFile(filename);
+    
+    // Find sufficient samples and save convergence data
+    int sufficient_samples = simulator.findConfigs(model, convergenceFile);
+    
+    convergenceFile.close();
+    
+    std::cout << "For beta = " << beta << ":\n";
+    std::cout << "  Equilibrium reached after " << equilibriumSteps << " steps\n";
+    std::cout << "  Sufficient samples: " << sufficient_samples << "\n";
+}
+
 int main() {
     int N = 100;       // Number of spins
     int max_steps = 10000;// Maximum Monte Carlo steps
@@ -38,6 +59,11 @@ int main() {
     }
 
     std::cout << "Equilibration analysis complete.\n";
+
+
+    // run convergence analysis for beta = 1.5 and 3
+    runConvergenceAnalysis(N, max_steps, 1.5);
+    runConvergenceAnalysis(N, max_steps, 3);
 
     return 0;
 }
