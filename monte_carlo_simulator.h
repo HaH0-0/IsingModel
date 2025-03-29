@@ -22,6 +22,7 @@ class MonteCarloSimulator {
         double calculateSEM(const std::vector<double> &samples);
         int findConfigs(const IsingModel& model, std::ofstream& convergeceFile,
         double eps = 0.001, int max_samples = 5000);
+
 };
 
 
