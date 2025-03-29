@@ -68,6 +68,9 @@ bool MonteCarloSimulator::checkEquilibrium(std::deque<double> history, double be
 int MonteCarloSimulator::findMCSteps(IsingModel model) {
     std::deque<double> energy_history; // Deque to store a sliding window for energies
     int window_size = calculateWindowSize(model); // Compute suitable window size for the model
+    int consecutive_detections = 0;
+    int required_detections = 5;
+    int check_interval = 50;
 
     for (int step = 0; step < max_steps; step++) {
         performSingleMCStep(model); // Perform MC update
@@ -77,10 +80,19 @@ int MonteCarloSimulator::findMCSteps(IsingModel model) {
         if ((int) energy_history.size() > window_size) {
             energy_history.pop_front(); // Keep window size fixed
             
-            // Check if energy fluctuations are small so equilibrium is reached
-            bool equilibrium = checkEquilibrium(energy_history, model.beta);
-            if (equilibrium) {
-                return step; // Return number of steps at which equilibrium is detected
+
+            if (step % check_interval == 0) {
+                // Check if energy fluctuations are small so equilibrium is reached
+                bool equilibrium = checkEquilibrium(energy_history, model.beta);
+                if (equilibrium) {
+                    consecutive_detections++;
+                } else {
+                    consecutive_detections = 0;
+                }
+
+                if (consecutive_detections >= required_detections) {
+                    return step;
+                }
             }
         }
     }
