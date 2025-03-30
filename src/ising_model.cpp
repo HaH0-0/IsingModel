@@ -3,22 +3,27 @@
 #include <cmath>
 
 IsingModel::IsingModel(int N, double beta, double interaction_energy, int seed)
-    : size(N), beta(beta), J(interaction_energy), gen(seed), dist(0, 1) {
+    : gen(seed), size(N), beta(beta), J(interaction_energy) {
     initialize();
 }  
 
 
 void IsingModel::initialize() {
-    this->particles.reserve(size);
-    for (int i = 0; i < size; i++) {
-        this->particles.emplace_back((dist(gen) == 0) ? -1 : 1);
+    
+    std::uniform_int_distribution<int> dist(0, 1);
+    particles.clear();
+    particles.reserve(size);
+    for (int i = 0; i < size; ++i) {
+        particles.emplace_back((dist(gen) == 0) ? -1 : 1);
     }
+    
 }
+
 
 double IsingModel::compute_energy() {
     double E = 0.0;
     for (int i = 0; i < size - 1; i++) {
-        E += -J * particles[i].sigma * particles[i + 1].sigma;
+        E += -J * particles[i].get_sigma() * particles[i + 1].get_sigma();
     }
     return E;
 }
@@ -26,7 +31,7 @@ double IsingModel::compute_energy() {
 double IsingModel::compute_magnetization() {
     double M = 0.0;
     for (int i = 0; i < size; i++) {
-        M += particles[i].sigma;
+        M += particles[i].get_sigma();
     }
     return M;
 }
@@ -35,13 +40,13 @@ double IsingModel::compute_delta_energy(int index) {
     int moment = 0;
     
     if (index > 0) {
-        moment += particles[index - 1].sigma;
+        moment += particles[index - 1].get_sigma();
     } 
     if (index < size - 1) {
-        moment += particles[index + 1].sigma;
+        moment += particles[index + 1].get_sigma();
     }
 
-    double dE = 2 * J * particles[index].sigma * moment;
+    double dE = 2 * J * particles[index].get_sigma() * moment;
     return dE;
 }
 
@@ -50,6 +55,14 @@ double IsingModel::compute_probability(double energy_change) {
     return P;
 }
 
+const Particle& IsingModel::getParticle(int index) const {
+    return particles[index];
+}
+ 
 std::vector<Particle>& IsingModel::getParticles() {
     return particles;
 }
+
+IsingModel::IsingModel(const IsingModel& other)
+    : particles(other.particles), gen(other.gen), size(other.size), 
+    beta(other.beta), J(other.J) {}

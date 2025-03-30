@@ -1,6 +1,5 @@
 #include "monte_carlo_simulator.h"
 #include <iostream>
-#include <fstream>
 #include <cmath>
 #include <algorithm>
 
@@ -25,80 +24,74 @@ void MonteCarloSimulator::performSingleMCStep(IsingModel& model) {
     }
 }
 
-// Calculate the size of the sliding window for equilibrium checking
-int MonteCarloSimulator::calculateWindowSize(const IsingModel& model) {
-    int base_size = model.size;
-    double beta = model.beta;
-
-    // Window size grows at low beta, shrinks at high beta
-    int window_size = base_size * (1 + 5 * exp(-beta));
-
-    // Clamp window size between base_size and 5000 for stability 
-    window_size = std::max(base_size, std::min(5000, window_size));
-
-    return window_size;
-}
 
 // Check whether the energy has stabilized (i.e., equilibrium is reached)
-bool MonteCarloSimulator::checkEquilibrium(std::deque<double> history, double beta) {
-    double mean = 0.0;
-    for (auto e : history) {
-        mean += e;
-    }
-    // Compute mean energy in the window
-    mean /= history.size();
+bool MonteCarloSimulator::checkEquilibrium(std::deque<double> history, double threshold) {
+    double m = history.size() / 2;
 
-    double variance = 0.0;
-    for (auto e : history) {
-        variance += (e - mean) * (e - mean);
+    double mean1 = 0;
+    for (int i = 0; i < m; i++) {
+        mean1 += history[i];
     }
-    // Compute variance 
-    variance /= history.size();
+    mean1 /= m;
 
-    //coefficient of variation (relative standard deviation)
-    double cv = sqrt(variance) / fabs(mean);
-    // Adaptive threshold based on beta (tightens at high beta)
-    double max_cv = 0.1 + 0.2 * exp(-5 * beta);
-    // Return true if energy is stable enough (cv below threshold)
-    return (cv < max_cv);
+    double mean2 = 0;
+    for (unsigned i = m; i < history.size(); i++) {
+        mean2 += history[i];
+    }
+    mean2 /= (history.size() - m);
+
+
+    // Check relative stability (adaptive scale)
+    double relative_change = std::abs(mean1 - mean2) / std::abs(mean2);
+
+    return relative_change < threshold;
 }
+
 
 // Determine the number of MC steps required ("sufficient") to reach equilibrium
 // The parameter "model" is passed by value, so it would not modify the original model
-int MonteCarloSimulator::findMCSteps(IsingModel model) {
-    std::deque<double> energy_history; // Deque to store a sliding window for energies
-    int window_size = calculateWindowSize(model); // Compute suitable window size for the model
-    int consecutive_detections = 0;
-    int required_detections = 5;
-    int check_interval = 50;
+int MonteCarloSimulator::findMCSteps(IsingModel& model, bool preserve) {    
+    // If we need to preserve the original, work on a copy
+    if (preserve) {
+        IsingModel copy_model(model);
+        return findMCSteps(copy_model, false); // Recursively call with preserve=false
+    }
+    
+    std::deque<double> energy_history;
+    int window_size = 1000;         
+    int check_interval = 100;        
+
+    const double relative_tolerance = 0.03;  // 3% relative change in energy
+    int consecutive_checks_needed = 3;      
+    int consecutive_checks = 0;
 
     for (int step = 0; step < max_steps; step++) {
-        performSingleMCStep(model); // Perform MC update
-        double cur_energy = model.compute_energy(); // Record current energy
-        energy_history.push_back(cur_energy); // Add to the sliding window
+        performSingleMCStep(model);
+        double cur_energy = model.compute_energy();
+        energy_history.push_back(cur_energy);
 
-        if ((int) energy_history.size() > window_size) {
-            energy_history.pop_front(); // Keep window size fixed
+        if ((int) energy_history.size() > window_size)
+            energy_history.pop_front();
+
+        // Only check at intervals after enough steps collected
+        if (step % check_interval == 0 && (int) energy_history.size() == window_size) {
             
+            bool equilibrium = checkEquilibrium(energy_history, relative_tolerance);
 
-            if (step % check_interval == 0) {
-                // Check if energy fluctuations are small so equilibrium is reached
-                bool equilibrium = checkEquilibrium(energy_history, model.beta);
-                if (equilibrium) {
-                    consecutive_detections++;
-                } else {
-                    consecutive_detections = 0;
-                }
+            if (equilibrium) {
+                consecutive_checks++;
+            } else {
+                consecutive_checks = 0;
+            }
 
-                if (consecutive_detections >= required_detections) {
-                    return step;
-                }
+            if (consecutive_checks >= consecutive_checks_needed) {
+                return step;
             }
         }
     }
 
-    // Return max_steps if no equilibrium found
-    return max_steps;
+    return max_steps; // return max_steps if no equilibrium is detected
 }
 
 
@@ -110,14 +103,16 @@ void MonteCarloSimulator::runSimulation(IsingModel& model, std::ofstream& file, 
     for (int step = 0; step < max_steps; step++) {
         performSingleMCStep(model); // Perform MC update
  
+        // Calculate current energy and magnetization
         double cur_energy = model.compute_energy();
-        
+        double cur_mag = model.compute_magnetization();
+
         // Mark whether this step is after equilibrium step
         bool is_equilibrium = (step >= MCSteps);
         
         // Save current data to the given file
         file << step << "," << cur_energy << "," 
-        << model.compute_magnetization() << "," 
+        << cur_mag << "," 
         << (is_equilibrium ? 1 : 0) << "\n";
     }
 }
@@ -125,12 +120,14 @@ void MonteCarloSimulator::runSimulation(IsingModel& model, std::ofstream& file, 
 
 // Calculate the Standard Error of the Mean (SEM) for a sample of energies/magnetizations
 double MonteCarloSimulator::calculateSEM(const std::vector<double>& samples) {
+    // Calculate mean
     double mean = 0.0;
     for (auto value : samples) {
         mean += value;
     }
-    mean /= samples.size(); // Calculate mean
+    mean /= samples.size(); 
     
+    // Calculate variance
     double variance = 0.0;
     for (auto value : samples) {
         variance += (value - mean) * (value - mean);
@@ -142,27 +139,29 @@ double MonteCarloSimulator::calculateSEM(const std::vector<double>& samples) {
 
 
 // Estimate the number of configurations needed to get stable averages
-int MonteCarloSimulator::findConfigs(const IsingModel& modelTemplate, std::ofstream& convergenceFile, double eps, int max_samples) {
+int MonteCarloSimulator::findConfigs(IsingModel& modelTemplate, std::ofstream& convergenceFile, double eps, int max_samples) {
     std::vector<double> energies;
     std::vector<double> magnetizations;
+    std::vector<int> equilibrium_steps;
 
-    // Initialize with high values
-    double prev_energy_sem = 1.0;  
-    double prev_mag_sem = 1.0;
+    // Initialize variables to store previous stage statistics
+    double prev_energy_sem = 0.0;  
+    double prev_mag_sem = 0.0;
 
     // Write header for convergence data file output
-    convergenceFile << "Samples,MeanEnergy,EnergyError,MeanMagnetization,MagnetizationError\n";
+    convergenceFile << "Samples,MeanEnergy,EnergyError,MeanMagnetization,MagnetizationError,MeanEquilibriumSteps\n";
 
     for (int sample = 0; sample < max_samples; sample++) {
         // Create a new random model each time with the same parameters as from modelTemplate
         IsingModel model = modelTemplate; 
         model.initialize(); // Randomly initialize spin configuration
 
-        // Equilibrate this model
-        int MCSteps = findMCSteps(model);
-        for (int i = 0; i < MCSteps; i++) {
-            performSingleMCStep(model);
-        }
+        // Equilibrate this model and save equilibrium steps
+        int MCSteps = findMCSteps(model, false);
+        //int MCSteps = 10000;
+      
+        // for (int i = 0; i < MCSteps; i++) performSingleMCStep(model);
+        equilibrium_steps.push_back(MCSteps);
 
         // Measure and stor energy and magnetization
         energies.push_back(model.compute_energy());
@@ -170,14 +169,18 @@ int MonteCarloSimulator::findConfigs(const IsingModel& modelTemplate, std::ofstr
 
         // Every 10 samples (or at the final one), compute convergence stats
         if ((sample + 1) % 10 == 0 || sample == max_samples - 1) {
-            // Compute means
+            // Compute means 
             double mean_energy = 0.0;
-            for (auto e : energies) mean_energy += e;
-            mean_energy /= energies.size();
-
             double mean_mag = 0.0;
+            double mean_eq_steps = 0.0;
+            
+            for (auto e : energies) mean_energy += e;
             for (auto m : magnetizations) mean_mag += m;
+            for (auto s : equilibrium_steps) mean_eq_steps += s;
+            
+            mean_energy /= energies.size();
             mean_mag /= magnetizations.size();
+            mean_eq_steps /= equilibrium_steps.size();
 
             // Compute standard errors
             double energy_sem = calculateSEM(energies);
@@ -185,7 +188,8 @@ int MonteCarloSimulator::findConfigs(const IsingModel& modelTemplate, std::ofstr
 
             // Save data to CSV file for visualization
             convergenceFile << (sample + 1) << "," << mean_energy << "," 
-            << energy_sem << "," << mean_mag << "," << mag_sem << "\n";
+            << energy_sem << "," << mean_mag << "," << mag_sem << ","
+            << mean_eq_steps << "\n";
 
             // After a minimum number of samples (50), check if we've reached convergence
             if (sample >= 50) {

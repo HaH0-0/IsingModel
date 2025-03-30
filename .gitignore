@@ -1,5 +1,8 @@
+data/
+obj/
 confs/
 *.out
 *.o
 *.exe
 *.csv
+*.png

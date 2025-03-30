@@ -6,25 +6,29 @@
 #include "particle.h"
 
 class IsingModel {
+    private:
+        std::vector<Particle> particles;
+        std::mt19937 gen;
+
     public:
         int size; // number of particles 
-
         double beta; // constant beta
-        double J;
+        double J; // Interation energy value
 
 
-        std::vector<Particle> particles;
-        
-        std::mt19937 gen;
-        std::uniform_int_distribution<int> dist;
-
-        IsingModel(int N, double beta, double interaction_energy = 1.0, int seed = 1234);
+        IsingModel(int N, double beta, double interaction_energy = 1.0, int seed = 1);
         void initialize();
+
+        std::vector<Particle>& getParticles();
+        const Particle& getParticle(int index) const;
+
         double compute_energy();
         double compute_magnetization();
         double compute_delta_energy(int index);
         double compute_probability(double energy_change);
-        std::vector<Particle>& getParticles();
+
+        // Copy constructor
+        IsingModel(const IsingModel& other);
 };
 
 
