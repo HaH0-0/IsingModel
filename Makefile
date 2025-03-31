@@ -24,7 +24,8 @@ all: directories $(TARGET)
 # Create necessary directories
 directories:
 	mkdir -p $(OBJ_DIR)
-	mkdir -p $(DATA_DIR)/equilibrium $(DATA_DIR)/convergence $(DATA_DIR)/summary $(DATA_DIR)/confs
+	mkdir -p $(DATA_DIR)/1D/equilibrium $(DATA_DIR)/1D/convergence $(DATA_DIR)/1D/summary 
+	mkdir -p $(DATA_DIR)/2D/equilibrium $(DATA_DIR)/2D/convergence $(DATA_DIR)/2D/summary 
 
 # Linking rule
 $(TARGET): $(OBJECTS)

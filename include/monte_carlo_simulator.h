@@ -2,10 +2,30 @@
 #define MONTE_CARLO_SIMULATOR_H
 
 #include "ising_model.h"
+#include "config.h"
 #include <random>
 #include <deque>
 #include <vector>
 #include <fstream>
+
+/**
+ * Result structure to store simulation results
+ */
+struct SimulationResult {
+    double mean_energy;          // Mean energy per particle
+    double energy_error;         // Standard error of energy
+    double mean_magnetization;   // Mean absolute magnetization per particle
+    double magnetization_error;  // Standard error of magnetization
+    int samples;                 // Number of samples used
+
+    SimulationResult() : 
+        mean_energy(0.0), 
+        energy_error(0.0), 
+        mean_magnetization(0.0), 
+        magnetization_error(0.0),
+        samples(0) {}
+};
+
 
 class MonteCarloSimulator {
     private:
@@ -16,16 +36,18 @@ class MonteCarloSimulator {
 
     public:
 
-        MonteCarloSimulator(int steps, int model_size, int seed=1234);
+        MonteCarloSimulator(int steps, int model_size, int seed=SimulationConfig::DEFAULT_SEED);
         
         void performSingleMCStep(IsingModel& model);
-        bool checkEquilibrium(std::deque<double> history, double threshold);
-        int findMCSteps(IsingModel& model, bool preserve=true);
-        void runSimulation(IsingModel& model, std::ofstream& file, int MCSteps);
+        void runSimulation(IsingModel& model, std::ofstream& file);
 
         double calculateSEM(const std::vector<double>& samples);
-        int findConfigs(IsingModel& model, std::ofstream& convergeceFile,
-        double eps = 0.001, int max_samples = 5000);
+        int findConfigs(IsingModel& model, std::ofstream& convergeceFile,int eq_step = 10000, double eps = SimulationConfig::DEFAULT_EPSILON);
+        
+    
+        int getMaxSteps() const;
+
+
 };
 
 
