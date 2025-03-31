@@ -1,7 +1,9 @@
 data/
 obj/
 confs/
+plots/
 *.out
 *.o
 *.exe
 *.csv
+*png

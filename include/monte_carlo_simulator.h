@@ -35,12 +35,14 @@ class MonteCarloSimulator {
         std::uniform_real_distribution<double> prob_dist;
 
     public:
-
+        // Constructor
         MonteCarloSimulator(int steps, int model_size, int seed=SimulationConfig::DEFAULT_SEED);
         
+        // Sigle algorithm step
         void performSingleMCStep(IsingModel& model);
+        // Run an algorithm simulation
         void runSimulation(IsingModel& model, std::ofstream& file);
-
+        // Calculate standard error
         double calculateSEM(const std::vector<double>& samples);
         int findConfigs(IsingModel& model, std::ofstream& convergeceFile,int eq_step = 10000, double eps = SimulationConfig::DEFAULT_EPSILON);
         
